@@ -1,19 +1,19 @@
 ---
 title: "Executive Summary - Space Cyber Incidents"
 author: "Лаборатория РАДАР"
-date: "`r Sys.Date()`"
+lang: ru
 format: html
 ---
 
-## Ключевые выводы
+```{r}
+#| include: false
+source("../R/07_audit_snapshot.R", encoding = "UTF-8")
+snapshot <- audit_snapshot("../data/processed")
+```
 
-1. ...
-2. ...
-3. ...
+В сохранённом срезе **`r snapshot$corpus_rows` публикаций** и **`r snapshot$candidate_rows` автоматически отобранных кластеров**. У `r snapshot$single_url` кластеров один URL, а у `r snapshot$missing_month` неизвестен месяц публикации.
 
-## Рекомендации
-
-...
+Перед оценкой числа событий и динамики стоит проверить, какие кластеры описывают реальные инциденты в космических системах, и установить происхождение публикаций. Самые важные проверки для этого среза касаются морской классификации, записей с одним URL и полноты дат.
 
 [Полный отчет](report.html)
 

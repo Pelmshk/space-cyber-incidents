@@ -9,8 +9,7 @@
 # ============================================================================
 
 suppressPackageStartupMessages({
-  library(tidyverse)
-  library(scales)
+  library(dplyr)
   library(ggplot2)
   library(stringr)
 })
@@ -30,7 +29,7 @@ if (!file.exists(db_path)) {
   stop("Файл incidents_verified_v1.rds не найден. Запустите R/03_verify_and_merge.R и R/05_export_db.R")
 }
 
-db <- read_rds(db_path)
+db <- readRDS(db_path)
 
 cat(sprintf("Загружено %d верифицированных инцидентов для анализа\n\n", nrow(db)))
 
@@ -75,186 +74,185 @@ cat(sprintf("- Доля полностью распознанных инциде
             100 * sum(db$target != "Unknown" & db$vector != "Unclassified" &
                         !str_detect(db$segment, "^Unknown")) / n_total))
 
-# ----------------------------------------------------------------------------
-# 2. График 1: Динамика инцидентов по месяцам (Timeline)
-# ----------------------------------------------------------------------------
 
+chart_blue <- "#286AF0"
+chart_ink <- "#15223B"
+chart_muted <- "#52627A"
+chart_grid <- "#E9EDF5"
+
+chart_theme <- theme_minimal(base_size = 12) +
+  theme(
+    plot.background = element_rect(fill = "white", colour = NA),
+    plot.margin = margin(24, 32, 20, 26),
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.title = element_text(face = "bold", colour = chart_ink, size = 21,
+                              margin = margin(b = 7)),
+    plot.subtitle = element_text(colour = chart_muted, size = 11,
+                                 margin = margin(b = 21)),
+    plot.caption = element_text(hjust = 0, colour = chart_muted, size = 10,
+                                margin = margin(t = 14)),
+    axis.title.x = element_text(colour = chart_muted, margin = margin(t = 10)),
+    axis.text = element_text(colour = chart_muted),
+    axis.text.x = element_text(margin = margin(t = 7)),
+    axis.text.y = element_text(margin = margin(r = 9), lineheight = 0.95),
+    panel.grid.major = element_line(colour = chart_grid, linewidth = 0.4),
+    panel.grid.minor = element_blank()
+  )
+
+excluded_caption <- function(n, description) {
+  share <- if (n_total > 0) 100 * n / n_total else 0
+  sprintf("Не показано: %d (%.1f%%) — %s.", n, share, description)
+}
+
+save_figure <- function(filename, plot, height) {
+  destination <- file.path(FIGURES_DIR, filename)
+  rendered <- tempfile(
+    pattern = paste0(tools::file_path_sans_ext(filename), "-"),
+    tmpdir = FIGURES_DIR,
+    fileext = ".png"
+  )
+  on.exit(unlink(rendered))
+
+  ggsave(rendered, plot, width = 10, height = height, dpi = 300,
+         bg = "white", type = "cairo")
+  if (!suppressWarnings(file.rename(rendered, destination))) {
+    on.exit(NULL)
+    message("Не удалось заменить ", destination,
+            ". Новый график сохранён в ", rendered)
+  }
+}
+
+# 1. Динамика по месяцам публикации
 cat("1. Генерация графика: Динамика инцидентов...\n")
 
-p_timeline <- db %>%
-  count(year_month, name = "count") %>%
-  mutate(year_month = as.Date(paste0(year_month, "-01"))) %>%
-  ggplot(aes(x = year_month, y = count)) +
-  geom_col(fill = "#2c3e50", width = 20, alpha = 0.9) +
-  geom_text(aes(label = count), vjust = -0.5, size = 3.5, fontface = "bold") +
-  scale_x_date(date_labels = "%b %Y", date_breaks = "1 month",
-               expand = expansion(mult = c(0.05, 0.1))) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
-  theme_minimal() +
-  labs(
-    title = "Рис. 1. Динамика верифицированных инцидентов ИБ в космических системах",
-    subtitle = "Количество инцидентов по месяцам (на основе OSINT-корпуса)",
-    x = "Месяц", y = "Количество инцидентов"
+timeline <- db %>%
+  transmute(month = as.Date(paste0(year_month, "-01"), format = "%Y-%m-%d")) %>%
+  filter(!is.na(month)) %>%
+  count(month)
+
+timeline_peaks <- timeline %>%
+  arrange(desc(n), desc(month)) %>%
+  slice_head(n = 2)
+timeline_span <- if (nrow(timeline) > 1) as.numeric(diff(range(timeline$month))) else 0
+timeline_interval <- if (timeline_span > 365 * 6) {
+  "2 years"
+} else if (timeline_span > 365 * 2) {
+  "1 year"
+} else if (timeline_span > 180) {
+  "3 months"
+} else {
+  "1 month"
+}
+
+p_timeline <- ggplot(timeline, aes(month, n)) +
+  geom_col(fill = chart_blue, width = 23) +
+  geom_text(data = timeline_peaks, aes(label = n), hjust = 1, vjust = -0.55, nudge_x = -12,
+            size = 4, fontface = "bold", colour = chart_ink) +
+  scale_x_date(
+    date_breaks = timeline_interval,
+    date_labels = if (timeline_span > 365 * 2) "%Y" else "%m.%Y",
+    expand = expansion(mult = 0.025, add = 32)
   ) +
+  scale_y_continuous(
+    transform = "sqrt",
+    breaks = c(0, 1, 5, 10, 25, 50, 100, 200, 400, 800),
+    expand = expansion(mult = c(0, 0.16))
+  ) +
+  labs(
+    title = "1. Динамика инцидентов по месяцам",
+    subtitle = "Верифицированные записи по месяцу публикации в OSINT-корпусе",
+    x = "Дата публикации",
+    y = "Количество инцидентов (шкала √)",
+    caption = excluded_caption(n_total - sum(timeline$n), "месяц публикации неизвестен")
+  ) +
+  chart_theme +
   theme(
-    plot.title = element_text(face = "bold", size = 12, margin = margin(b = 5)),
-    plot.subtitle = element_text(size = 10, color = "gray40", margin = margin(b = 15)),
-    axis.text.x = element_text(angle = 45, hjust = 1, size = 9),
+    axis.title.y = element_text(colour = chart_muted, margin = margin(r = 12)),
     panel.grid.major.x = element_blank()
   )
 
-ggsave(file.path(FIGURES_DIR, "fig1_timeline.png"), p_timeline, width = 8, height = 4, dpi = 300)
+save_figure("fig1_timeline.png", p_timeline, height = 4.8)
 
-# ----------------------------------------------------------------------------
-# 3. График 2: Распределение векторов атак (без Unclassified)
-# ----------------------------------------------------------------------------
+# Длина столбца показывает количество, оттенок выделяет верхние строки.
+ranked_bars <- function(data, category, title, subtitle, caption) {
+  data <- data %>%
+    arrange(desc(n), {{ category }}) %>%
+    mutate(
+      category = factor({{ category }}, levels = rev({{ category }})),
+      colour_position = (dense_rank(desc(n)) - 1) / max(n_distinct(n) - 1, 1)
+    )
 
-cat("2. Генерация графика: Векторы атак...\n")
-
-# Отдельно считаем Unclassified для примечания
-n_unclass <- sum(db$vector == "Unclassified")
-pct_unclass <- round(100 * n_unclass / n_total, 1)
-
-# Основной график — только распознанные векторы
-db_vectors <- db %>%
-  filter(vector != "Unclassified") %>%
-  count(vector, sort = TRUE)
-
-caption_vectors <- sprintf(
-  "Примечание: %d инцидентов (%.1f%%) не классифицированы по вектору (Unclassified)",
-  n_unclass, pct_unclass
-)
-
-p_vectors <- db_vectors %>%
-  mutate(
-    vector = fct_reorder(vector, n),
-    vector = str_wrap(vector, width = 30)
-  ) %>%
-  ggplot(aes(x = n, y = vector, fill = vector)) +
-  geom_col(show.legend = FALSE, alpha = 0.85) +
-  geom_text(aes(label = n), hjust = -0.3, size = 3.5, fontface = "bold") +
-  scale_fill_brewer(palette = "Set2") +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.2))) +
-  theme_minimal() +
-  labs(
-    title = "Рис. 2. Распределение инцидентов по векторам атак",
-    subtitle = "Только распознанные векторы (без Unclassified)",
-    x = "Количество инцидентов", y = "",
-    caption = caption_vectors
-  ) +
-  theme(
-    plot.title = element_text(face = "bold", size = 12, margin = margin(b = 5)),
-    plot.subtitle = element_text(size = 10, color = "gray40", margin = margin(b = 15)),
-    plot.caption = element_text(size = 9, color = "gray50", face = "italic",
-                                margin = margin(t = 10)),
-    axis.text.y = element_text(size = 9, color = "black"),
-    panel.grid.major.y = element_blank()
-  )
-
-if (nrow(db_vectors) > 0) {
-  p_vectors <- p_vectors + xlim(0, max(db_vectors$n) * 1.15)
+  ggplot(data, aes(n, category)) +
+    geom_col(aes(fill = colour_position), width = 0.66, show.legend = FALSE) +
+    geom_text(aes(label = value_label), hjust = -0.16, size = 3.8,
+              fontface = "bold", colour = chart_ink) +
+    scale_fill_gradientn(colours = c("#234ED0", "#367CF1", "#80AFE9"), limits = c(0, 1)) +
+    scale_y_discrete(labels = function(labels) str_wrap(labels, width = 31)) +
+    scale_x_continuous(
+      breaks = function(limits) {
+        ticks <- pretty(limits, n = 5)
+        ticks[ticks >= 0 & ticks == floor(ticks)]
+      },
+      expand = expansion(mult = c(0, 0.25))
+    ) +
+    labs(title = title, subtitle = subtitle, caption = caption,
+         x = "Количество инцидентов", y = NULL) +
+    chart_theme +
+    theme(panel.grid.major.y = element_blank())
 }
 
-ggsave(file.path(FIGURES_DIR, "fig2_vectors.png"), p_vectors, width = 9, height = 6, dpi = 300)
+# 2. Векторы атак
+cat("2. Генерация графика: Векторы атак...\n")
 
-# ----------------------------------------------------------------------------
-# 4. График 3: Топ целей (без Unknown)
-# ----------------------------------------------------------------------------
+db_vectors <- db %>%
+  filter(vector != "Unclassified") %>%
+  count(vector) %>%
+  mutate(value_label = as.character(n))
 
+p_vectors <- ranked_bars(
+  db_vectors, vector,
+  "2. Векторы атак",
+  "Количество инцидентов по распознанным векторам",
+  excluded_caption(n_unclassified_vector, "вектор не классифицирован")
+)
+
+save_figure("fig2_vectors.png", p_vectors, height = max(4.6, 2.35 + 0.4 * nrow(db_vectors)))
+
+# 3. Наиболее часто встречающиеся цели
 cat("3. Генерация графика: Топ целей...\n")
-
-n_unk_target <- sum(db$target == "Unknown")
-pct_unk_target <- round(100 * n_unk_target / n_total, 1)
 
 db_targets <- db %>%
   filter(target != "Unknown") %>%
   count(target, sort = TRUE) %>%
-  head(10)
+  slice_head(n = 10) %>%
+  mutate(value_label = as.character(n))
 
-caption_targets <- sprintf(
-  "Примечание: %d инцидентов (%.1f%%) имеют нераспознанную цель (Unknown)",
-  n_unk_target, pct_unk_target
+p_targets <- ranked_bars(
+  db_targets, target,
+  "3. Топ-10 целей инцидентов",
+  "Самые частые цели среди распознанных",
+  excluded_caption(n_unknown_target, "цель не распознана")
 )
 
-p_targets <- db_targets %>%
-  mutate(target = fct_reorder(target, n)) %>%
-  ggplot(aes(x = n, y = target, fill = target)) +
-  geom_col(show.legend = FALSE, alpha = 0.85) +
-  geom_text(aes(label = n), hjust = -0.3, size = 3.5, fontface = "bold") +
-  scale_fill_brewer(palette = "Blues") +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
-  theme_minimal() +
-  labs(
-    title = "Рис. 3. Топ-10 наиболее упоминаемых целей инцидентов",
-    subtitle = "Только распознанные цели (без Unknown)",
-    x = "Количество инцидентов", y = "",
-    caption = caption_targets
-  ) +
-  theme(
-    plot.title = element_text(face = "bold", size = 12, margin = margin(b = 5)),
-    plot.subtitle = element_text(size = 10, color = "gray40", margin = margin(b = 15)),
-    plot.caption = element_text(size = 9, color = "gray50", face = "italic",
-                                margin = margin(t = 10)),
-    axis.text.y = element_text(size = 9, color = "black"),
-    panel.grid.major.y = element_blank()
-  )
+save_figure("fig3_targets.png", p_targets, height = max(4.6, 2.35 + 0.4 * nrow(db_targets)))
 
-if (nrow(db_targets) > 0) {
-  p_targets <- p_targets + xlim(0, max(db_targets$n) * 1.15)
-}
-
-ggsave(file.path(FIGURES_DIR, "fig3_targets.png"), p_targets, width = 9, height = 6, dpi = 300)
-
-# ----------------------------------------------------------------------------
-# 5. График 4: Распределение по сегментам (без Unknown Segment)
-# ----------------------------------------------------------------------------
-
+# 4. Сегменты
 cat("4. Генерация графика: Сегменты космических систем...\n")
-
-n_unk_seg <- sum(str_detect(db$segment, "^Unknown"))
-pct_unk_seg <- round(100 * n_unk_seg / n_total, 1)
 
 db_segments <- db %>%
   filter(!str_detect(segment, "^Unknown")) %>%
-  count(segment, sort = TRUE) %>%
-  mutate(percent = n / sum(n))
+  count(segment) %>%
+  mutate(value_label = sprintf("%d  (%s)", n, scales::percent(n / sum(n), accuracy = 0.1)))
 
-caption_segments <- sprintf(
-  "Примечание: %d инцидентов (%.1f%%) имеют нераспознанный сегмент (Unknown Segment)",
-  n_unk_seg, pct_unk_seg
+p_segments <- ranked_bars(
+  db_segments, segment,
+  "4. Инциденты по сегментам",
+  "Доли рассчитаны среди записей с распознанным сегментом",
+  excluded_caption(sum(str_detect(db$segment, "^Unknown")), "сегмент не распознан")
 )
 
-p_segments <- db_segments %>%
-  mutate(segment = fct_reorder(segment, n)) %>%
-  ggplot(aes(x = n, y = segment, fill = segment)) +
-  geom_col(show.legend = FALSE, alpha = 0.85) +
-  geom_text(
-    aes(label = paste0(n, " (", percent(percent, accuracy = 1), ")")),
-    hjust = -0.2, size = 3.5, fontface = "bold"
-  ) +
-  scale_fill_brewer(palette = "Dark2") +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.25))) +
-  theme_minimal() +
-  labs(
-    title = "Рис. 4. Распределение инцидентов по сегментам космической системы",
-    subtitle = "Space (космический), Ground (наземный), User (пользовательский), Supply Chain",
-    x = "Количество инцидентов", y = "",
-    caption = caption_segments
-  ) +
-  theme(
-    plot.title = element_text(face = "bold", size = 12, margin = margin(b = 5)),
-    plot.subtitle = element_text(size = 9, color = "gray40", margin = margin(b = 15)),
-    plot.caption = element_text(size = 9, color = "gray50", face = "italic",
-                                margin = margin(t = 10)),
-    axis.text.y = element_text(size = 9, color = "black"),
-    panel.grid.major.y = element_blank()
-  )
-
-if (nrow(db_segments) > 0) {
-  p_segments <- p_segments + xlim(0, max(db_segments$n) * 1.3)
-}
-
-ggsave(file.path(FIGURES_DIR, "fig4_segments.png"), p_segments, width = 9, height = 5, dpi = 300)
+save_figure("fig4_segments.png", p_segments, height = max(4.6, 2.35 + 0.4 * nrow(db_segments)))
 
 # ----------------------------------------------------------------------------
 # 6. Таблица Топ-5 инцидентов (без Unknown/Unclassified)

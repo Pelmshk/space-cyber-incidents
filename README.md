@@ -19,14 +19,48 @@
 - `reports/` - Quarto отчеты
 - `output/` - финальные артефакты
 
-## Запуск
+## Быстрый запуск из сохранённого среза
+
+Откройте `space-cyber-incidents.Rproj` в RStudio. Для графиков установите зависимости один раз.
 
 ```r
-# Установить зависимости
-renv::restore()
-
-# Запустить пайплайн
-source('R/01_collect_osint.R')
-source('R/02_parse_and_clean.R')
-# ... и так далее
+install.packages(c("dplyr", "ggplot2", "stringr"))
 ```
+
+Эти команды работают с сохранёнными данными и запускаются из корня проекта.
+
+```r
+source("R/07_audit_snapshot.R", encoding = "UTF-8")
+audit_snapshot()
+source("R/06_eda_and_viz.R", encoding = "UTF-8")
+```
+
+Аудит сравнивает число строк в выгрузках корпуса и показывает полноту дат. Для проверки SQLite установите `DBI` и `RSQLite`. Статус `unchecked` означает, что файл или нужные пакеты недоступны.
+
+Для отчётов установите пакет `rmarkdown`, затем откройте `reports/report.qmd` или `reports/exec-summary.qmd` в RStudio и нажмите **Render**. Показатели отчётов рассчитываются из сохранённого среза.
+
+## Пересборка из открытых источников
+
+Установите зависимости этапов сбора, очистки и экспорта.
+
+```r
+install.packages(c("tidyverse", "httr2", "tidyRSS", "digest", "DBI", "RSQLite", "arrow"))
+```
+
+Сбор обращается к внешним источникам, а последующие этапы обновляют локальные данные и графики. Запускайте команды по порядку.
+
+```r
+source("R/01_collect_osint.R", encoding = "UTF-8")
+source("R/02_parse_and_clean.R", encoding = "UTF-8")
+source("R/03_verify_merge_label.R", encoding = "UTF-8")
+source("R/05_export_db.R", encoding = "UTF-8")
+source("R/06_eda_and_viz.R", encoding = "UTF-8")
+```
+
+`corpus_mentions_v1.sqlite` — историческая выгрузка корпуса. Шаг 05 экспортирует набор кандидатов в `output/space_cyber_db.*`.
+
+## Как читать результаты
+
+Автоматически отобранные кластеры в `incidents_verified_v1.rds` — кандидаты для экспертной проверки. Оценка уверенности в коде учитывает число URL и признаки источника. Процедуру подтверждения описывают [критерии включения](docs/inclusion_criteria.md).
+
+Проверку классификатора морского сегмента можно запустить из корня командой `Rscript tests/check-segment.R`.

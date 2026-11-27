@@ -160,7 +160,8 @@ classify_segment <- function(text, target) {
   target <- str_to_lower(target)
   combined <- paste(text, target)
   
-  if (str_detect(combined, "maritime|ship|vessel|port|naval|ocean|sea")) {
+  maritime_terms <- "\\b(?:maritime|ships?|shipping|vessels?|seaports?|naval|oceans?|sea)\\b"
+  if (str_detect(combined, maritime_terms)) {
     return("Maritime Segment")
   }
   if (str_detect(combined, "aviation|aircraft|plane|flight|airport|airline")) {
@@ -190,9 +191,6 @@ classify_segment <- function(text, target) {
     }
     if (str_detect(combined, "ground|network|infrastructure")) {
       return("Ground Segment (Targeted)")
-    }
-    if (str_detect(combined, "maritime|ship|naval")) {
-      return("Maritime Segment (Targeted)")
     }
     if (str_detect(combined, "aviation|aircraft|flight")) {
       return("Aviation Segment (Targeted)")
