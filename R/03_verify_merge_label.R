@@ -1,5 +1,5 @@
 # ============================================================================
-# R/03_verify_and_merge.R (v15 — комбинированная верификация)
+# R/03_verify_and_merge.R (v15 — комбинированная верификация + категории целей)
 # ============================================================================
 # Изменения относительно v14:
 # 1. Комбинированная верификация с учётом качества источников:
@@ -8,6 +8,7 @@
 #    - Сохранены уровни SINGLE_MULTI_MENTION и SINGLE_MULTI_TYPE
 # 2. Двухэтапная классификация с парсингом полного текста
 # 3. Кластеризация по (target, year_month, vector)
+# 4. НОВОЕ: категоризация целей по таксономии (русские названия)
 # ============================================================================
 
 suppressPackageStartupMessages({
@@ -99,6 +100,50 @@ TARGETS_DICT <- c(
   "User", "Customer", "Client", "Subscriber"
 )
 
+# --- НОВОЕ: Словарь категорий целей (на русском) ---
+TARGET_CATEGORIES <- list(
+  "Компания" = c(
+    "Viasat", "Starlink", "Iridium", "Inmarsat", "Intelsat", "SES", "OneWeb",
+    "SpaceX", "Thales", "Airbus", "Boeing", "Lockheed", "Northrop",
+    "Raytheon", "L3Harris", "Arianespace", "Blue Origin", "ULA"
+  ),
+  "Навигационная система" = c(
+    "GPS", "GLONASS", "Galileo", "BeiDou", "GNSS"
+  ),
+  "Космическое агентство" = c(
+    "NASA", "Roscosmos", "ESA", "ISRO", "CNSA", "JAXA"
+  ),
+  "Космический аппарат / Миссия" = c(
+    "Orion", "JWST", "Hubble", "Artemis", "ISS",
+    "Satellite", "Spacecraft", "Payload", "Transponder", "Uplink", "Downlink"
+  ),
+  "Наземная инфраструктура" = c(
+    "Ground Station", "Earth Station", "Control Center",
+    "Network", "Telecom", "ISP", "Infrastructure", "Critical Infrastructure",
+    "Data Center", "Server", "Control System"
+  ),
+  "Геополитическая цель" = c(
+    "Ukraine", "Russia", "China", "Iran", "North Korea", "Syria",
+    "Military", "Defense", "Government", "NATO",
+    "Army", "Navy", "Air Force", "Marines",
+    "Ministry", "Agency", "Department",
+    "Europe", "Asia", "Africa", "America"
+  ),
+  "Отрасль" = c(
+    "Maritime", "Aviation", "Shipping", "Energy", "Finance", "Healthcare",
+    "Banking", "Insurance", "Telecommunications", "Utilities", "Transport",
+    "Ship", "Vessel", "Port", "Aircraft", "Plane", "Flight", "Airport"
+  ),
+  "Общий термин" = c(
+    "Operator", "Provider", "Carrier", "Service",
+    "Company", "Firm", "Corporation", "Organization",
+    "System", "Platform", "Application",
+    "Data", "Information", "Database",
+    "User", "Customer", "Client", "Subscriber",
+    "Signal", "Communication", "Broadcast"
+  )
+)
+
 extract_target <- function(text) {
   if (is.na(text) || str_length(text) == 0) return("Unknown")
   text <- str_to_upper(text)
@@ -108,6 +153,22 @@ extract_target <- function(text) {
   )[[1]]
   if (length(matches) == 0) return("Unknown")
   paste(unique(matches), collapse = ", ")
+}
+
+# --- НОВОЕ: Функция категоризации целей ---
+categorize_target <- function(text) {
+  if (is.na(text) || text == "Unknown") return("Неизвестно")
+  
+  text_upper <- str_to_upper(text)
+  
+  for (cat_name in names(TARGET_CATEGORIES)) {
+    patterns <- str_c("\\b", str_to_upper(TARGET_CATEGORIES[[cat_name]]), "\\b", collapse = "|")
+    if (str_detect(text_upper, patterns)) {
+      return(cat_name)
+    }
+  }
+  
+  "Другое"
 }
 
 classify_vector <- function(text) {
@@ -214,6 +275,7 @@ corpus <- corpus %>%
       coalesce(description, "")
     ) %>% str_squish(),
     target  = map_chr(rich_text, extract_target),
+    target_category = map_chr(target, categorize_target),  # <-- НОВОЕ
     vector  = map_chr(rich_text, classify_vector),
     segment = map2_chr(rich_text, target, classify_segment)
   )
@@ -225,6 +287,11 @@ n_unk_seg_1    <- sum(str_detect(corpus$segment, "^Unknown"))
 cat(sprintf("  Unknown целей: %d (%.1f%%)\n", n_unk_target_1, 100*n_unk_target_1/nrow(corpus)))
 cat(sprintf("  Unclassified векторов: %d (%.1f%%)\n", n_unc_vector_1, 100*n_unc_vector_1/nrow(corpus)))
 cat(sprintf("  Unknown сегментов: %d (%.1f%%)\n\n", n_unk_seg_1, 100*n_unk_seg_1/nrow(corpus)))
+
+# --- НОВОЕ: вывод распределения по категориям целей после этапа 1 ---
+cat("  Распределение по категориям целей:\n")
+print(corpus %>% count(target_category, sort = TRUE))
+cat("\n")
 
 # ----------------------------------------------------------------------------
 # 4. ЭТАП 2: Парсинг полного текста (только для нераспознанных)
@@ -376,6 +443,7 @@ if (n_needs_full_text > 0) {
         coalesce(full_text, "")
       ) %>% str_squish(),
       target  = map_chr(rich_text, extract_target),
+      target_category = map_chr(target, categorize_target),  # <-- НОВОЕ
       vector  = map_chr(rich_text, classify_vector),
       segment = map2_chr(rich_text, target, classify_segment)
     )
@@ -388,6 +456,11 @@ if (n_needs_full_text > 0) {
   cat(sprintf("    Unknown целей: %d (%.1f%%) [было %d]\n", n_unk_target_2, 100*n_unk_target_2/nrow(corpus), n_unk_target_1))
   cat(sprintf("    Unclassified векторов: %d (%.1f%%) [было %d]\n", n_unc_vector_2, 100*n_unc_vector_2/nrow(corpus), n_unc_vector_1))
   cat(sprintf("    Unknown сегментов: %d (%.1f%%) [было %d]\n\n", n_unk_seg_2, 100*n_unk_seg_2/nrow(corpus), n_unk_seg_1))
+  
+  # --- НОВОЕ: вывод распределения по категориям целей после этапа 2 ---
+  cat("  Распределение по категориям целей после этапа 2:\n")
+  print(corpus %>% count(target_category, sort = TRUE))
+  cat("\n")
   
 } else {
   cat("  Все записи распознаны на этапе 1. Парсинг не нужен.\n\n")
@@ -408,7 +481,7 @@ safe_min_date <- function(x) {
 }
 
 incidents <- corpus %>%
-  group_by(target, year_month, vector) %>%
+  group_by(target, target_category, year_month, vector) %>%  # <-- добавлено target_category
   summarise(
     n_mentions   = n(),
     n_titles     = n_distinct(title_hash),
@@ -472,7 +545,7 @@ print(verified_incidents %>% count(confidence, sort = TRUE))
 final_db <- verified_incidents %>%
   filter(is_verified) %>%
   select(
-    target, vector, segment, year_month,
+    target, target_category, vector, segment, year_month,  # <-- добавлено target_category
     n_mentions, n_titles, n_sources, n_source_types,
     sources_list, source_types_list, first_seen, confidence,
     has_official, has_cve, has_company
@@ -504,10 +577,15 @@ if (nrow(final_db) > 0) {
   cat(sprintf("  Unclassified векторов: %d (%.1f%%)\n", n_unc_vector, 100*n_unc_vector/nrow(final_db)))
   cat(sprintf("  Unknown сегментов: %d (%.1f%%)\n\n", n_unk_seg, 100*n_unk_seg/nrow(final_db)))
   
+  # --- НОВОЕ: вывод распределения по категориям целей в финальной базе ---
+  cat("  Распределение по категориям целей в финальной базе:\n")
+  print(final_db %>% count(target_category, sort = TRUE))
+  cat("\n")
+  
   cat("  Топ-5 инцидентов по числу уникальных ссылок:\n")
   print(
     final_db %>%
-      select(target, vector, segment, year_month, n_sources, confidence, has_official) %>%
+      select(target_category, target, vector, segment, year_month, n_sources, confidence) %>%
       arrange(desc(n_sources)) %>%
       head(5),
     n = 5, width = Inf

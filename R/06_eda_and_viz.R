@@ -6,6 +6,7 @@
 # 1. Нераспознанные значения (Unknown/Unclassified/Unknown Segment) убраны из топов
 # 2. Добавлены примечания внизу графиков с количеством исключённых записей
 # 3. KPI включает процент нераспознанных
+# 4. График целей строится по категориям (target_category) из таксономии
 # ============================================================================
 
 suppressPackageStartupMessages({
@@ -31,6 +32,11 @@ if (!file.exists(db_path)) {
 
 db <- readRDS(db_path)
 
+# Fallback на старые данные, если категоризация целей ещё не выполнена
+if (!"target_category" %in% names(db)) {
+  db$target_category <- ifelse(db$target == "Unknown", "Неизвестно", "Другое")
+}
+
 cat(sprintf("Загружено %d верифицированных инцидентов для анализа\n\n", nrow(db)))
 
 # ----------------------------------------------------------------------------
@@ -38,7 +44,7 @@ cat(sprintf("Загружено %d верифицированных инциде
 # ----------------------------------------------------------------------------
 
 n_total <- nrow(db)
-n_unknown_target <- sum(db$target == "Unknown")
+n_unknown_target <- sum(db$target_category == "Неизвестно")
 n_unclassified_vector <- sum(db$vector == "Unclassified")
 n_unknown_segment <- sum(db$segment == "Unknown Segment" | db$segment == "Unknown Segment (Geopolitical Target)")
 
@@ -47,13 +53,13 @@ pct_unclassified_vector <- round(100 * n_unclassified_vector / n_total, 1)
 pct_unknown_segment <- round(100 * n_unknown_segment / n_total, 1)
 
 cat("=== ДИАГНОСТИКА РАСПОЗНАВАНИЯ ===\n")
-cat(sprintf("  Unknown целей: %d (%.1f%%)\n", n_unknown_target, pct_unknown_target))
+cat(sprintf("  Неизвестно категорий целей: %d (%.1f%%)\n", n_unknown_target, pct_unknown_target))
 cat(sprintf("  Unclassified векторов: %d (%.1f%%)\n", n_unclassified_vector, pct_unclassified_vector))
 cat(sprintf("  Unknown сегментов: %d (%.1f%%)\n", n_unknown_segment, pct_unknown_segment))
 cat(sprintf("  Полностью распознанных инцидентов: %d (%.1f%%)\n\n",
-            sum(db$target != "Unknown" & db$vector != "Unclassified" &
+            sum(db$target_category != "Неизвестно" & db$vector != "Unclassified" &
                   !str_detect(db$segment, "^Unknown")),
-            100 * sum(db$target != "Unknown" & db$vector != "Unclassified" &
+            100 * sum(db$target_category != "Неизвестно" & db$vector != "Unclassified" &
                         !str_detect(db$segment, "^Unknown")) / n_total))
 
 # ----------------------------------------------------------------------------
@@ -62,8 +68,8 @@ cat(sprintf("  Полностью распознанных инцидентов:
 
 cat("=== КЛЮЧЕВЫЕ МЕТРИКИ (для Executive Summary) ===\n")
 cat(sprintf("- Всего верифицированных инцидентов: %d\n", n_total))
-cat(sprintf("- Уникальных распознанных целей: %d\n",
-            length(unique(db$target[db$target != "Unknown"]))))
+cat(sprintf("- Уникальных категорий целей (распознанных): %d\n",
+            length(unique(db$target_category[db$target_category != "Неизвестно"]))))
 cat(sprintf("- Уникальных распознанных векторов: %d\n",
             length(unique(db$vector[db$vector != "Unclassified"]))))
 cat(sprintf("- Период наблюдения: %s - %s\n",
@@ -71,7 +77,7 @@ cat(sprintf("- Период наблюдения: %s - %s\n",
 cat(sprintf("- Максимальный медиа-охват одного инцидента: %d источников\n",
             max(db$n_sources)))
 cat(sprintf("- Доля полностью распознанных инцидентов: %.1f%%\n\n",
-            100 * sum(db$target != "Unknown" & db$vector != "Unclassified" &
+            100 * sum(db$target_category != "Неизвестно" & db$vector != "Unclassified" &
                         !str_detect(db$segment, "^Unknown")) / n_total))
 
 
@@ -113,7 +119,7 @@ save_figure <- function(filename, plot, height) {
     fileext = ".png"
   )
   on.exit(unlink(rendered))
-
+  
   ggsave(rendered, plot, width = 10, height = height, dpi = 300,
          bg = "white", type = "cairo")
   if (!suppressWarnings(file.rename(rendered, destination))) {
@@ -182,7 +188,7 @@ ranked_bars <- function(data, category, title, subtitle, caption) {
       category = factor({{ category }}, levels = rev({{ category }})),
       colour_position = (dense_rank(desc(n)) - 1) / max(n_distinct(n) - 1, 1)
     )
-
+  
   ggplot(data, aes(n, category)) +
     geom_col(aes(fill = colour_position), width = 0.66, show.legend = FALSE) +
     geom_text(aes(label = value_label), hjust = -0.16, size = 3.8,
@@ -219,20 +225,19 @@ p_vectors <- ranked_bars(
 
 save_figure("fig2_vectors.png", p_vectors, height = max(4.6, 2.35 + 0.4 * nrow(db_vectors)))
 
-# 3. Наиболее часто встречающиеся цели
-cat("3. Генерация графика: Топ целей...\n")
+# 3. Категории целей инцидентов
+cat("3. Генерация графика: Категории целей...\n")
 
 db_targets <- db %>%
-  filter(target != "Unknown") %>%
-  count(target, sort = TRUE) %>%
-  slice_head(n = 10) %>%
+  filter(target_category != "Неизвестно") %>%
+  count(target_category, sort = TRUE) %>%
   mutate(value_label = as.character(n))
 
 p_targets <- ranked_bars(
-  db_targets, target,
-  "3. Топ-10 целей инцидентов",
-  "Самые частые цели среди распознанных",
-  excluded_caption(n_unknown_target, "цель не распознана")
+  db_targets, target_category,
+  "3. Категории целей инцидентов",
+  "Распределение по категориям таксономии среди распознанных целей",
+  excluded_caption(n_unknown_target, "категория цели не распознана")
 )
 
 save_figure("fig3_targets.png", p_targets, height = max(4.6, 2.35 + 0.4 * nrow(db_targets)))
@@ -261,12 +266,12 @@ save_figure("fig4_segments.png", p_segments, height = max(4.6, 2.35 + 0.4 * nrow
 cat("\n=== СВОДНАЯ ТАБЛИЦА: Топ-5 распознанных инцидентов по охвату СМИ ===\n")
 
 db_top <- db %>%
-  filter(target != "Unknown", vector != "Unclassified") %>%
-  select(target, vector, segment, year_month, n_sources, sources_list) %>%
+  filter(target_category != "Неизвестно", vector != "Unclassified") %>%
+  select(target_category, vector, segment, year_month, n_sources, sources_list) %>%
   arrange(desc(n_sources)) %>%
   head(5) %>%
   mutate(
-    target = str_wrap(target, width = 35),
+    target_category = str_wrap(target_category, width = 35),
     vector = str_wrap(vector, width = 30)
   )
 
@@ -276,7 +281,7 @@ if (nrow(db_top) > 0) {
   cat("  (Нет полностью распознанных инцидентов для отображения)\n")
 }
 
-n_top_excluded <- n_total - nrow(db %>% filter(target != "Unknown", vector != "Unclassified"))
+n_top_excluded <- n_total - nrow(db %>% filter(target_category != "Неизвестно", vector != "Unclassified"))
 cat(sprintf("\nПримечание: из таблицы исключено %d инцидентов с Unknown/Unclassified\n", n_top_excluded))
 
 # ----------------------------------------------------------------------------
@@ -286,8 +291,8 @@ cat(sprintf("\nПримечание: из таблицы исключено %d �
 cat("\n=== СПРАВКА: Нераспознанные инциденты (для экспертной разметки) ===\n")
 
 db_unrecognized <- db %>%
-  filter(target == "Unknown" | vector == "Unclassified") %>%
-  select(target, vector, segment, year_month, n_mentions, n_sources) %>%
+  filter(target_category == "Неизвестно" | vector == "Unclassified") %>%
+  select(target_category, target, vector, segment, year_month, n_mentions, n_sources) %>%
   arrange(desc(n_sources))
 
 if (nrow(db_unrecognized) > 0) {
