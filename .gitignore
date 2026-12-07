@@ -17,3 +17,5 @@ renv/staging/
 # Сайт
 docs/
 docs/*.html
+inst/doc
+docs

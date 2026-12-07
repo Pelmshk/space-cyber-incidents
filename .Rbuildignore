@@ -1,6 +1,8 @@
 ^LICENSE\.md$
-^data-raw$
+^data/raw$
+^data/external$
 ^data/processed$
+^data-raw$
 ^docs$
 ^reports$
 ^output$
@@ -12,3 +14,4 @@
 ^_pkgdown\.yml$
 ^README\.Rmd$
 ^init_project\.R$
+^pkgdown$

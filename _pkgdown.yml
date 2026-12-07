@@ -1,0 +1,38 @@
+url: https://viktoryardo.github.io/space-cyber-incidents
+template:
+  bootstrap: 5
+reference:
+  - title: Data Collection
+    contents:
+      - collect_osint
+      - collect_rss
+      - collect_gdelt
+      - collect_cisa
+      - collect_nasa
+      - save_snapshot_meta
+  - title: Data Processing
+    contents:
+      - parse_and_clean
+      - verify_merge_label
+  - title: Export & Visualization
+    contents:
+      - export_db
+      - plot_eda
+      - audit_snapshot
+  - title: Constants
+    contents:
+      - SPACE_CYBER_PATTERNS
+      - RSS_FEEDS
+      - NOISE_PATTERNS
+      - TARGETS_DICT
+      - TARGET_CATEGORIES
+  - title: Data
+    contents:
+      - incidents_verified
+      - incidents_raw
+      - incidents_clean
+articles:
+  - title: Introduction
+    navbar: Introduction
+    contents:
+      - space-cyber-incidents

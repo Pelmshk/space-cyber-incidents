@@ -1,0 +1,21 @@
+---
+title: "База инцидентов ИБ в космических системах"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{База инцидентов ИБ в космических системах}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Пакет `spacecyberincidents` содержит базу инцидентов ИБ в космических системах,
+собранную из OSINT-источников.
+
+```{r}
+data(incidents_verified, package = "spacecyberincidents")
+str(incidents_verified)
+table(incidents_verified$segment)
+```

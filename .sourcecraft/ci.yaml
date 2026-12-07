@@ -1,0 +1,33 @@
+on:
+  push:
+    - workflows: [r-package-ci]
+      filter:
+        branches: ["main"]
+
+workflows:
+  r-package-ci:
+    tasks:
+      - name: check
+        cubes:
+          - name: r-cmd-check
+            image: rocker/verse:4.4
+            script:
+              - Rscript -e "install.packages(c('devtools','roxygen2','testthat','covr','pkgdown','rcmdcheck','here','dplyr','ggplot2','stringr','DBI','RSQLite','httr2','tidyRSS','digest','arrow','knitr','rmarkdown','cli','fs','jsonlite','lubridate','purrr','readr','rlang','rvest','scales','tibble','tidyr','tidyRSS'), repos='https://cloud.r-project.org')"
+              - Rscript -e "roxygen2::roxygenise()"
+              - Rscript -e "res <- rcmdcheck::rcmdcheck(args = '--no-manual'); print(res); if (length(res$errors) > 0) stop('Check failed')"
+
+      - name: coverage
+        cubes:
+          - name: covr
+            image: rocker/verse:4.4
+            script:
+              - Rscript -e "cov <- covr::package_coverage(); cat(sprintf('Coverage: %.1f%%\\n', covr::percent_coverage(cov)))"
+
+      - name: site
+        cubes:
+          - name: pkgdown
+            image: rocker/verse:4.4
+            script:
+              - Rscript -e "pkgdown::build_site()"
+            artifacts:
+              paths: ["docs/**"]
