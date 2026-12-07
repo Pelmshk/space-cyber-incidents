@@ -1,0 +1,27 @@
+Package: spacecyberincidents
+Title: OSINT Database of Cybersecurity Incidents in Space Systems
+Version: 0.1.0
+Authors@R: c(
+    person("Ерхова", "Анастасия",
+           role = c("aut", "cre")),
+    person("Данил", "Иванов",
+           role = c("aut")),
+    person("Полина", "Иванова",
+           role = c("aut", "cre"),
+           email = "you@example.com")
+  )
+Description: Систематизация инцидентов информационной безопасности в
+    космических системах (спутники, наземные станции, сегменты управления,
+    цепочки поставок) на основе открытых данных (OSINT).
+License: MIT + file LICENSE
+URL: https://sourcecraft.dev/viktoryardo/space-cyber-incidents
+BugReports: https://sourcecraft.dev/viktoryardo/space-cyber-incidents/issues
+Depends: R (>= 4.3.0)
+Imports: dplyr, ggplot2, stringr, DBI, RSQLite
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown, covr, pkgdown, rcmdcheck, here
+VignetteBuilder: knitr
+Encoding: UTF-8
+LazyData: true
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Config/testthat/edition: 3

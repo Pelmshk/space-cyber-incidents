@@ -1,0 +1,14 @@
+^LICENSE\.md$
+^data-raw$
+^data/processed$
+^docs$
+^reports$
+^output$
+^.*\.Rproj$
+^\.Rprofile$
+^\.env$
+^\.sourcecraft$
+^Dockerfile$
+^_pkgdown\.yml$
+^README\.Rmd$
+^init_project\.R$

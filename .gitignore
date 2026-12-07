@@ -13,3 +13,7 @@ output/*.csv
 .Rproj.user
 renv/library/
 renv/staging/
+
+# Сайт
+docs/
+docs/*.html
