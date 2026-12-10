@@ -20,10 +20,9 @@ Depends: R (>= 4.3.0)
 Imports: dplyr, ggplot2, stringr, DBI, RSQLite,
     arrow, cli, digest, fs, httr2, jsonlite, lubridate,
     purrr, readr, rlang, rvest, scales, tibble, tidyr, tidyRSS
-Suggests: testthat (>= 3.0.0), knitr, rmarkdown, covr, pkgdown, rcmdcheck, here
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown, covr, pkgdown, rcmdcheck, here, stringr
 VignetteBuilder: knitr
 Encoding: UTF-8
-LazyData: true
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.2

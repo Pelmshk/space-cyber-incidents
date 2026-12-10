@@ -22,7 +22,7 @@
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://sourcecraft.dev/viktoryardo/space-cyber-incidents}
+  \item \url{https://viktoryardo.github.io/space-cyber-incidents}
   \item Report bugs at \url{https://sourcecraft.dev/viktoryardo/space-cyber-incidents/issues}
 }
 

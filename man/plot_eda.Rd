@@ -4,28 +4,24 @@
 \alias{plot_eda}
 \title{Разведочный анализ и визуализация верифицированных инцидентов}
 \usage{
-plot_eda(
-  path_in = file.path(tempdir(), "spacecyber_processed"),
-  path_out = file.path(tempdir(), "spacecyber_output", "figures")
-)
+plot_eda(db_path = "output/space_cyber_db.sqlite", path_out = "output/figures")
 }
 \arguments{
-\item{path_in}{каталог с файлом \code{incidents_verified_v1.rds}.
-По умолчанию — \code{file.path(tempdir(), "spacecyber_processed")}.}
+\item{db_path}{путь к SQLite-файлу.
+По умолчанию — "output/space_cyber_db.sqlite".}
 
 \item{path_out}{каталог для сохранения графиков.
-По умолчанию — \code{file.path(tempdir(), "spacecyber_output", "figures")}.}
+По умолчанию — "output/figures".}
 }
 \value{
 list с путями к созданным графикам (невидимо).
 }
 \description{
 Генерирует 4 графика: динамика по месяцам, векторы атак, категории целей,
-сегменты космических систем.
+сегменты космических систем. Читает данные из SQLite-базы.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
-# После export_db():
 plot_eda()
 \dontshow{\}) # examplesIf}
 }

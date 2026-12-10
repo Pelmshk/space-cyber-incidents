@@ -71,10 +71,21 @@ Cкачaйтe Dοсkеr Dеѕktοp: https://www.docker.com/products/docker-deskt
 docker build -t space-cyber-incidents .
 ```
 
-### Шаг 3. Запустить анализ
+### Шаг 3. 
+####Запустить анализ
 
 ```bash
-docker run space-cyber-incidents Rscript -e "library(spacecyberincidents); data(incidents_verified); plot_eda()"
+docker run --rm -v ${PWD}/output:/pkg/output space-cyber-incidents Rscript -e "devtools::load_all('/pkg'); plot_eda()"
+```
+
+####
+```bash
+docker run --rm -v ${PWD}/output:/pkg/output space-cyber-incidents Rscript -e "
+  devtools::load_all('/pkg')
+  audit <- audit_snapshot()
+  print(audit)
+  plot_eda()
+"
 ```
 
 ---

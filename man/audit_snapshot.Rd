@@ -2,37 +2,32 @@
 % Please edit documentation in R/07_audit_snapshot.R
 \name{audit_snapshot}
 \alias{audit_snapshot}
-\title{Аудит сохранённого корпуса и кандидатов}
+\title{Аудит сохранённой базы инцидентов}
 \usage{
-audit_snapshot(processed_dir = file.path(tempdir(), "spacecyber_processed"))
+audit_snapshot(db_path = "output/space_cyber_db.sqlite")
 }
 \arguments{
-\item{processed_dir}{каталог с обработанными данными.
-По умолчанию — \code{file.path(tempdir(), "spacecyber_processed")}.}
+\item{db_path}{путь к SQLite-файлу.
+По умолчанию — "output/space_cyber_db.sqlite".}
 }
 \value{
 Именованный list с компонентами:
 \describe{
-\item{corpus_rows}{число строк в корпусе (RDS)}
-\item{candidate_rows}{число кандидатов в инциденты}
-\item{single_url}{число кандидатов с единственным источником}
-\item{missing_month}{число кандидатов без месяца публикации}
-\item{out_of_scope}{число кандидатов вне скоупа (Kinetic/Physical)}
-\item{exports}{data.frame со сравнением строк в RDS/CSV/SQLite}
-\item{date_coverage}{data.frame с покрытием дат по источникам}
-\item{publication_months}{data.frame с распределением по месяцам}
+\item{incident_rows}{число строк в таблице incidents}
+\item{source_rows}{число строк в таблице incident_sources}
+\item{tables}{имена таблиц}
+\item{schema}{схема таблицы incidents}
+\item{date_coverage}{покрытие дат по векторам}
+\item{publication_months}{распределение по месяцам}
 }
 }
 \description{
-Инспектирует сохранённый корпус упоминаний и кандидатов в инциденты
-без обращения к внешним источникам. Проверяет согласованность форматов
-(RDS, CSV, SQLite), покрытие дат по источникам и распределение по месяцам.
+Инспектирует SQLite-базу: схема, число строк, покрытие дат, распределение
+по месяцам.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
-# После запуска пайплайна:
 audit <- audit_snapshot()
-audit$corpus_rows
-audit$exports
+audit$incident_rows
 \dontshow{\}) # examplesIf}
 }

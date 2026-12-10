@@ -24,10 +24,7 @@ importFrom(DBI,
   dbListTables,
   dbWriteTable
 )
-importFrom(RSQLite,
-  SQLITE_RO,
-  SQLite
-)
+importFrom(RSQLite,SQLite)
 importFrom(arrow,write_parquet)
 importFrom(cli,
   cli_abort,
@@ -47,6 +44,7 @@ importFrom(dplyr,
   coalesce,
   count,
   dense_rank,
+  desc,
   distinct,
   everything,
   filter,
@@ -69,6 +67,8 @@ importFrom(fs,
 )
 importFrom(ggplot2,
   aes,
+  element_blank,
+  element_line,
   element_rect,
   element_text,
   expansion,
@@ -110,7 +110,6 @@ importFrom(purrr,
   safely
 )
 importFrom(readr,
-  read_rds,
   write_csv,
   write_rds
 )
