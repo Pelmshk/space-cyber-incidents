@@ -72,13 +72,13 @@ docker build -t space-cyber-incidents .
 ```
 
 ### Шаг 3. 
-####Запустить анализ
+#### Запустить анализ
 
 ```bash
 docker run --rm -v ${PWD}/output:/pkg/output space-cyber-incidents Rscript -e "devtools::load_all('/pkg'); plot_eda()"
 ```
 
-####
+#### Запустить анализ с проверкой базы данных
 ```bash
 docker run --rm -v ${PWD}/output:/pkg/output space-cyber-incidents Rscript -e "
   devtools::load_all('/pkg')
