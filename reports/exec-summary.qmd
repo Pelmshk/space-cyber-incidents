@@ -1,19 +1,68 @@
 ---
-title: "Executive Summary - Space Cyber Incidents"
-author: "Лаборатория РАДАР"
+title: "Краткий отчёт: инциденты ИБ в космических системах"
+subtitle: "R-пакет spacecyberincidents · 2026"
+author:
+  - Ерхова Анастасия Алексеевна
+  - Иванов Данил Александрович
+  - Иванова Полина Александровна
 lang: ru
-format: html
+format:
+  html:
+    theme: default
+    embed-resources: true
+    toc: false
+    number-sections: false
+    code-fold: true
+    code-summary: "Показать код R"
+    fig-responsive: true
+execute:
+  echo: true
+  cache: false
+  warning: false
+  message: false
 ---
 
+[Подробный отчёт](report.html) · [Репозиторий](https://sourcecraft.dev/viktoryardo/space-cyber-incidents)
+
+# Задача и результат
+
+Космические системы обеспечивают связь и навигацию, но открытые сведения о нарушениях безопасности разрозненны. R-пакет `spacecyberincidents` объединяет сбор OSINT-материалов, очистку, классификацию, группировку и экспорт. Он позволяет выделять направления экспертной проверки угроз, а не автоматически подтверждать атаки.
+
+
 ```{r}
+#| label: setup-summary
 #| include: false
-source("../R/07_audit_snapshot.R", encoding = "UTF-8")
-snapshot <- audit_snapshot("../data/processed")
+root <- Sys.getenv("SPACECYBER_PROJECT_ROOT", unset = if (file.exists("DESCRIPTION")) "." else "..")
+root <- normalizePath(root, mustWork = TRUE)
+stopifnot(file.exists(file.path(root, "DESCRIPTION")))
+data_dir <- file.path(root, "data", "processed")
+x <- readRDS(file.path(data_dir, "incidents_verified_v1.rds"))
+stopifnot(is.data.frame(x), nrow(x) > 0)
+N <- nrow(x)
+num <- function(field, value) sum(x[[field]] %in% value)
+pct <- function(n) paste0(formatC(100*n/N, digits=1, format="f", decimal.mark=","), "%")
 ```
 
-В сохранённом срезе **`r snapshot$corpus_rows` публикаций** и **`r snapshot$candidate_rows` автоматически отобранных кластеров**. У `r snapshot$single_url` кластеров один URL, а у `r snapshot$missing_month` неизвестен месяц публикации.
+| Показатель сохранённого среза | Значение |
+|---|---:|
+| Отобранные кластеры | **`r N`** |
+| Радиоэлектронное воздействие | `r num("vector", "Electronic Warfare (Jamming/Spoofing)")` (`r pct(num("vector", "Electronic Warfare (Jamming/Spoofing)"))`) |
+| Кибервторжение | `r num("vector", "Cyber Intrusion")` (`r pct(num("vector", "Cyber Intrusion"))`) |
+| Категория «Компания» | `r num("target_category", "Компания")` (`r pct(num("target_category", "Компания"))`) |
+| Авиационный сегмент | `r num("segment", "Aviation Segment")` (`r pct(num("segment", "Aviation Segment"))`) |
 
-Перед оценкой числа событий и динамики стоит проверить, какие кластеры описывают реальные инциденты в космических системах, и установить происхождение публикаций. Самые важные проверки для этого среза касаются морской классификации, записей с одним URL и полноты дат.
+# Основные выводы
 
-[Полный отчет](report.html)
+**Векторы атак.** Среди распознанных векторов выделяются радиоэлектронное воздействие — `r num("vector", "Electronic Warfare (Jamming/Spoofing)")` записей (`r pct(num("vector", "Electronic Warfare (Jamming/Spoofing)"))`), кибервторжения — `r num("vector", "Cyber Intrusion")` (`r pct(num("vector", "Cyber Intrusion"))`) и нарушения доступности сервисов — `r num("vector", "Service Disruption / DoS")` (`r pct(num("vector", "Service Disruption / DoS"))`). Эти результаты указывают на важность защиты навигационных сигналов, контроля сетевого доступа и обеспечения бесперебойной работы сервисов.
 
+**Объекты воздействия.** Более половины записей относятся к категории «Компания» — `r num("target_category", "Компания")` (`r pct(num("target_category", "Компания"))`). На космические агентства приходится `r num("target_category", "Космическое агентство")` записей (`r pct(num("target_category", "Космическое агентство"))`). Такое распределение позволяет уделить особое внимание защите инфраструктуры компаний и космических агентств при дальнейшем изучении угроз.
+
+**Сегменты инфраструктуры.** Авиационный сегмент занимает первое место по числу записей — `r num("segment", "Aviation Segment")` (`r pct(num("segment", "Aviation Segment"))`). Далее следуют наземный (`r num("segment", "Ground Segment")`), морской (`r num("segment", "Maritime Segment")`) и космический (`r num("segment", "Space Segment")`) сегменты. Для авиации и морского транспорта особое значение имеет устойчивость спутниковой навигации и связи, а для наземной инфраструктуры — защищённость станций и систем управления.
+
+# Ограничения и дальнейшее применение
+
+Результаты позволяют определить направления дальнейшей проверки и защиты инфраструктуры. Они характеризуют собранную выборку и не отражают реальную частоту атак или размер ущерба.
+
+Оба отчёта используют один сохранённый RDS из репозитория `viktoryardo/space-cyber-incidents` (исходная редакция `8e53b4f`). Новый сетевой сбор не выполняется. ChatGPT (GPT-6.2) и Qwen 3.7+ помогали исправлять ошибки, консультировали по реализации, предлагали варианты классификации и помогали редактировать пояснения.
+
+[Критерии отбора и классификация](report.html#criteria) · [Поисковые паттерны](report.html#patterns) · [Структура](report.html#structure) · [Хранение](report.html#storage) · [Использование ИИ](report.html#ai)
